@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, 'PingFang SC', sans-serif;
+      background: #f7f7f5;
+      color: #222;
+      font-size: 14px;
+    }
+
+    /* 顶部标题栏 */
+    .titlebar {
+      background: white;
+      border-bottom: 1px solid #e8e8e8;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .titlebar h1 { font-size: 17px; font-weight: 600; }
+    .titlebar .sub { color: #888; font-size: 13px; }
+
+    /* Tab 导航 */
+    .tabs {
+      display: flex;
+      background: white;
+      border-bottom: 1px solid #e8e8e8;
+      padding: 0 24px;
+      gap: 4px;
+    }
+    .tab {
+      padding: 12px 18px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      color: #666;
+      font-size: 14px;
+      transition: color 0.15s;
+    }
+    .tab.active {
+      color: #222;
+      border-bottom-color: #222;
+      font-weight: 500;
+    }
+    .tab:hover { color: #333; }
+
+    /* 页面内容 */
+    .page { display: none; padding: 24px; }
+    .page.active { display: block; }
+
+    /* 卡片 */
+    .card {
+      background: white;
+      border-radius: 12px;
+      border: 1px solid #ebebeb;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 素材网格 */
+    .asset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 12px;
+    }
+    .asset-item {
+      border: 2px solid #ebebeb;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s;
+      background: #fafafa;
+      position: relative;
+    }
+    .asset-item:hover { border-color: #bbb; }
+    .asset-item.active { border-color: #333; }
+    .asset-item img, .asset-item video {
+      width: 100%;
+      height: 120px;
+      object-fit: contain;
+      background: #f0f0f0;
+      display: block;
+    }
+    .asset-name {
+      padding: 7px 10px;
+      font-size: 12px;
+      color: #555;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .asset-del {
+      position: absolute;
+      top: 5px; right: 5px;
+      width: 22px; height: 22px;
+      background: rgba(0,0,0,0.5);
+      border: none; border-radius: 50%;
+      color: white; font-size: 13px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .asset-item:hover .asset-del:not(.hidden) { display: flex; }
+
+    /* 上传区 */
+    .upload-zone {
+      border: 2px dashed #d0d0d0;
+      border-radius: 10px;
+      padding: 28px;
+      text-align: center;
+      cursor: pointer;
+      color: #888;
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 16px;
+    }
+    .upload-zone:hover { border-color: #888; background: #fafafa; }
+    .upload-zone .icon { font-size: 28px; margin-bottom: 8px; }
+    .upload-zone p { font-size: 13px; }
+
+    /* 按钮列表 */
+    .btn-list { display: flex; flex-direction: column; gap: 10px; }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 10px;
+      align-items: start;
+      background: #fafafa;
+      border: 1px solid #ebebeb;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .btn-main {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-topline, .btn-bottomline {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn-thirdline {
+      display: grid;
+      grid-template-columns: 1fr 110px;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn-row input {
+      border: 1px solid #ddd;
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      background: white;
+      width: 100%;
+    }
+    .btn-row input:focus { outline: none; border-color: #888; }
+    .btn-row .emoji-input { text-align: center; font-size: 18px; }
+    .responses-input {
+      font-size: 12px !important;
+      color: #555;
+    }
+    .btn-row select {
+      border: 1px solid #ddd;
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      background: white;
+      width: 100%;
+    }
+    .btn-row select:focus { outline: none; border-color: #888; }
+    .del-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 18px;
+      color: #ccc;
+      padding: 4px;
+      border-radius: 5px;
+    }
+    .del-btn:hover { color: #e55; background: #fff0f0; }
+    .btn-hint { font-size: 11px; color: #aaa; margin-top: 4px; }
+
+    /* 消息列表 */
+    .msg-list { display: flex; flex-direction: column; gap: 8px; }
+    .msg-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .msg-row input {
+      flex: 1;
+      border: 1px solid #ddd;
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .msg-row input:focus { outline: none; border-color: #888; }
+
+    /* 尺寸滑块 */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .slider-row input[type=range] {
+      flex: 1;
+      accent-color: #333;
+    }
+    .slider-val {
+      min-width: 50px;
+      font-size: 13px;
+      color: #555;
+      text-align: right;
+    }
+
+    /* 通用按钮 */
+    .btn {
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: #222; color: white; }
+    .btn-primary:hover { background: #444; }
+    .btn-secondary { background: #f0f0f0; color: #333; border: 1px solid #ddd; }
+    .btn-secondary:hover { background: #e8e8e8; }
+    .btn-add { background: #f5f5f5; color: #444; border: 1px dashed #ccc; width: 100%; margin-top: 4px; padding: 10px; }
+    .btn-add:hover { background: #eeeeee; }
+
+    /* 底部保存栏 */
+    .save-bar {
+      position: sticky;
+      bottom: 0;
+      background: white;
+      border-top: 1px solid #e8e8e8;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .save-tip { font-size: 12px; color: #aaa; }
+    .save-tip.saved { color: #3a8a3a; }
+
+    .section-label {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 8px;
+      margin-top: 14px;
+    }
+    .section-label:first-child { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <div class="titlebar">
+    <span style="font-size:24px">🐱</span>
+    <div>
+      <h1>猫猫控制面板</h1>
+      <div class="sub">管理素材 · 配置交互 · 定制消息</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="assets">🎬 素材管理</div>
+    <div class="tab" data-tab="buttons">🎮 交互按钮</div>
+    <div class="tab" data-tab="messages">💬 闲置消息</div>
+    <div class="tab" data-tab="settings">⚙️ 外观设置</div>
+  </div>
+
+  <!-- 素材管理 -->
+  <div class="page active" id="tab-assets">
+    <div class="card">
+      <div class="card-title">📁 上传新素材</div>
+      <div class="upload-zone" id="upload-zone">
+        <div class="icon">⬆️</div>
+        <p>点击选择视频或图片</p>
+        <p style="margin-top:4px;font-size:12px;color:#bbb">支持 .webm · .webp · .mov · .mp4 · .gif（推荐透明 .webm）</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🗂️ 素材库 <span id="asset-count" style="font-size:12px;color:#aaa;font-weight:400"></span></div>
+      <div class="asset-grid" id="asset-grid"></div>
+    </div>
+  </div>
+
+  <!-- 交互按钮 -->
+  <div class="page" id="tab-buttons">
+    <div class="card">
+      <div class="card-title">🎮 交互按钮配置</div>
+      <p style="font-size:12px;color:#888;margin-bottom:14px">每个按钮都可以设成纯语言回应，或者绑定一个动作素材。回应文案仍然支持多条随机，用「/」隔开。</p>
+      <div class="btn-list" id="btn-list"></div>
+      <button class="btn btn-add" id="add-btn-btn">＋ 添加按钮</button>
+    </div>
+  </div>
+
+  <!-- 闲置消息 -->
+  <div class="page" id="tab-messages">
+    <div class="card">
+      <div class="card-title">💬 闲置消息</div>
+      <p style="font-size:12px;color:#888;margin-bottom:14px">猫猫会随机从这些消息里挑一条说出来。</p>
+      <div class="msg-list" id="msg-list"></div>
+      <button class="btn btn-add" id="add-msg-btn" style="margin-top:8px">＋ 添加消息</button>
+    </div>
+  </div>
+
+  <!-- 外观设置 -->
+  <div class="page" id="tab-settings">
+    <div class="card">
+      <div class="card-title">📐 猫猫大小</div>
+      <div class="slider-row">
+        <span style="font-size:18px">🐱</span>
+        <input type="range" id="size-slider" min="120" max="400" step="10" value="260">
+        <span style="font-size:24px">🐱</span>
+        <div class="slider-val" id="size-val">260px</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="save-bar">
+    <div class="save-tip" id="save-tip">修改后点击保存生效</div>
+    <button class="btn btn-primary" id="save-btn">保存设置</button>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron')
+
+    let config = {}
+    let currentAssets = []
+
+    // ── 初始化 ───────────────────────────────────────────────
+    async function init() {
+      config = await ipcRenderer.invoke('get-config')
+      await loadAssets()
+      renderButtons()
+      renderMessages()
+      renderSettings()
+    }
+    init()
+
+    // ── Tab 切换 ─────────────────────────────────────────────
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'))
+        tab.classList.add('active')
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active')
+      })
+    })
+
+    // ── 素材管理 ─────────────────────────────────────────────
+    async function loadAssets() {
+      currentAssets = await ipcRenderer.invoke('list-assets')
+      renderAssets()
+      renderButtons()
+    }
+
+    function renderAssets() {
+      const grid = document.getElementById('asset-grid')
+      document.getElementById('asset-count').textContent = `共 ${currentAssets.length} 个`
+      grid.innerHTML = ''
+      currentAssets.forEach(asset => {
+        const item = document.createElement('div')
+        item.className = 'asset-item' + (config.currentVideo === asset.path ? ' active' : '')
+        if (!config.currentVideo && asset.isDefault) item.classList.add('active')
+
+        const isVideo = /\.(webm|mp4|mov)$/i.test(asset.name)
+        const media = document.createElement(isVideo ? 'video' : 'img')
+        media.src = asset.url
+        if (isVideo) { media.autoplay = true; media.loop = true; media.muted = true }
+        media.style.cssText = 'width:100%;height:120px;object-fit:contain;background:#f0f0f0;display:block;'
+
+        const name = document.createElement('div')
+        name.className = 'asset-name'
+        name.title = asset.name
+        name.textContent = asset.name
+
+        const delBtn = document.createElement('button')
+        delBtn.className = 'asset-del' + (asset.isDefault ? ' hidden' : '')
+        delBtn.textContent = '×'
+        delBtn.addEventListener('click', async e => {
+          e.stopPropagation()
+          if (!confirm(`删除「${asset.name}」？`)) return
+          await ipcRenderer.invoke('delete-asset', asset.path)
+          await loadAssets()
+        })
+
+        item.appendChild(media)
+        item.appendChild(name)
+        item.appendChild(delBtn)
+
+        item.addEventListener('click', async () => {
+          const path = asset.isDefault ? null : asset.path
+          await ipcRenderer.invoke('set-video', path)
+          config.currentVideo = path
+          renderAssets()
+          showSaved('已切换素材！')
+        })
+
+        grid.appendChild(item)
+      })
+    }
+
+    document.getElementById('upload-zone').addEventListener('click', async () => {
+      const result = await ipcRenderer.invoke('upload-asset')
+      if (result) {
+        await loadAssets()
+        showSaved(`已上传「${result.name}」`)
+      }
+    })
+
+    // ── 交互按钮 ─────────────────────────────────────────────
+    function renderButtons() {
+      const list = document.getElementById('btn-list')
+      list.innerHTML = ''
+      ;(config.buttons || []).forEach((btn, i) => {
+        const row = document.createElement('div')
+        row.className = 'btn-row'
+        row.dataset.idx = i
+        row.innerHTML = `
+          <input class="emoji-input" type="text" value="${btn.emoji}" placeholder="😀" maxlength="2" />
+          <div class="btn-main">
+            <div class="btn-topline">
+              <input class="label-input" type="text" value="${btn.label}" placeholder="按钮名称" />
+              <select class="mode-select">
+                <option value="text"${btn.actionMode === 'video' ? '' : ' selected'}>纯语言</option>
+                <option value="video"${btn.actionMode === 'video' ? ' selected' : ''}>动作素材</option>
+              </select>
+            </div>
+            <div class="btn-bottomline">
+              <input class="responses-input" type="text" value="${(btn.responses||[]).join('/')}" placeholder="回应1/回应2/回应3" />
+              <select class="asset-select">
+                ${renderAssetOptions(btn.actionAsset)}
+              </select>
+            </div>
+            <div class="btn-thirdline">
+              <div class="btn-hint">动作素材会临时播放，结束后回到默认待机素材；如果不选素材，就按纯语言处理。</div>
+              <input class="duration-input" type="number" min="1" max="30" step="1" value="${Math.max(1, Math.round((btn.actionDurationMs || 5000) / 1000))}" placeholder="秒数" />
+            </div>
+          </div>
+          <button class="del-btn" data-idx="${i}">🗑</button>
+        `
+        list.appendChild(row)
+      })
+      list.querySelectorAll('.mode-select').forEach(select => {
+        updateActionAssetState(select.closest('.btn-row'))
+        select.addEventListener('change', () => updateActionAssetState(select.closest('.btn-row')))
+      })
+      list.querySelectorAll('.del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          config.buttons.splice(+btn.dataset.idx, 1)
+          renderButtons()
+        })
+      })
+    }
+
+    document.getElementById('add-btn-btn').addEventListener('click', () => {
+      config.buttons = config.buttons || []
+      config.buttons.push({ id: Date.now(), label: '新按钮', emoji: '✨', responses: ['喵～'], actionMode: 'text', actionAsset: null, actionDurationMs: 5000 })
+      renderButtons()
+    })
+
+    function renderAssetOptions(selectedPath) {
+      const options = [`<option value="">不切换素材</option>`]
+      currentAssets.forEach(asset => {
+        const selected = asset.path === selectedPath ? ' selected' : ''
+        options.push(`<option value="${asset.path}"${selected}>${asset.name}</option>`)
+      })
+      return options.join('')
+    }
+
+    function updateActionAssetState(row) {
+      if (!row) return
+      const mode = row.querySelector('.mode-select').value
+      const assetSelect = row.querySelector('.asset-select')
+      assetSelect.disabled = mode !== 'video'
+    }
+
+    function collectButtons() {
+      const rows = document.querySelectorAll('.btn-row')
+      return Array.from(rows).map((row, i) => ({
+        id: (config.buttons[i] || {}).id || Date.now() + i,
+        emoji: row.querySelector('.emoji-input').value || '✨',
+        label: row.querySelector('.label-input').value || '按钮',
+        responses: row.querySelector('.responses-input').value.split('/').map(s => s.trim()).filter(Boolean),
+        actionMode: row.querySelector('.mode-select').value,
+        actionAsset: row.querySelector('.mode-select').value === 'video'
+          ? (row.querySelector('.asset-select').value || null)
+          : null,
+        actionDurationMs: Math.max(1000, (parseInt(row.querySelector('.duration-input').value, 10) || 5) * 1000)
+      }))
+    }
+
+    // ── 闲置消息 ─────────────────────────────────────────────
+    function renderMessages() {
+      const list = document.getElementById('msg-list')
+      list.innerHTML = ''
+      ;(config.idleMessages || []).forEach((msg, i) => {
+        const row = document.createElement('div')
+        row.className = 'msg-row'
+        row.innerHTML = `
+          <input type="text" value="${msg}" placeholder="输入消息..." data-idx="${i}" />
+          <button class="del-btn" data-idx="${i}">🗑</button>
+        `
+        list.appendChild(row)
+      })
+      list.querySelectorAll('.del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          config.idleMessages.splice(+btn.dataset.idx, 1)
+          renderMessages()
+        })
+      })
+    }
+
+    document.getElementById('add-msg-btn').addEventListener('click', () => {
+      config.idleMessages = config.idleMessages || []
+      config.idleMessages.push('新消息')
+      renderMessages()
+    })
+
+    function collectMessages() {
+      return Array.from(document.querySelectorAll('.msg-row input'))
+        .map(inp => inp.value.trim()).filter(Boolean)
+    }
+
+    // ── 外观设置 ─────────────────────────────────────────────
+    function renderSettings() {
+      const slider = document.getElementById('size-slider')
+      slider.value = config.petSize || 260
+      document.getElementById('size-val').textContent = slider.value + 'px'
+    }
+    document.getElementById('size-slider').addEventListener('input', e => {
+      document.getElementById('size-val').textContent = e.target.value + 'px'
+    })
+
+    // ── 保存 ─────────────────────────────────────────────────
+    document.getElementById('save-btn').addEventListener('click', async () => {
+      const newConfig = {
+        ...config,
+        buttons: collectButtons(),
+        idleMessages: collectMessages(),
+        petSize: +document.getElementById('size-slider').value,
+      }
+      await ipcRenderer.invoke('save-config', newConfig)
+      config = newConfig
+      showSaved('已保存！')
+    })
+
+    function showSaved(msg = '已保存！') {
+      const tip = document.getElementById('save-tip')
+      tip.textContent = '✓ ' + msg
+      tip.className = 'save-tip saved'
+      setTimeout(() => {
+        tip.textContent = '修改后点击保存生效'
+        tip.className = 'save-tip'
+      }, 2500)
+    }
+  </script>
+</body>
+</html>

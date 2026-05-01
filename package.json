@@ -1,0 +1,12 @@
+{
+  "name": "cat-desktop-pet",
+  "version": "2.0.0",
+  "description": "桌面猫猫悬浮宠物",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "electron": "^29.0.0"
+  }
+}

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      background: transparent !important;
+      overflow: hidden;
+      -webkit-app-region: no-drag;
+      user-select: none;
+    }
+
+    #container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #pet-stage {
+      position: relative;
+      z-index: 10;
+    }
+
+    #settings-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      border: 1px solid rgba(0,0,0,0.08);
+      border-radius: 999px;
+      background: rgba(255,255,255,0.92);
+      color: #333;
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+      z-index: 40;
+      transition: transform 0.15s, background 0.15s, opacity 0.15s;
+      opacity: 0.7;
+    }
+    #settings-btn:hover {
+      opacity: 1;
+      background: white;
+      transform: scale(1.05);
+    }
+
+    /* 气泡 */
+    #bubble {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      background: white;
+      border: 1.5px solid #e0e0e0;
+      border-radius: 18px;
+      padding: 9px 16px;
+      font-size: 14px;
+      font-family: -apple-system, 'PingFang SC', sans-serif;
+      color: #333;
+      white-space: nowrap;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.15);
+      opacity: 0;
+      transition: opacity 0.22s, transform 0.22s;
+      pointer-events: none;
+      z-index: 20;
+    }
+    #bubble.on {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* 交互按钮区 */
+    #btn-area {
+      position: absolute;
+      right: -10px;
+      bottom: 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      opacity: 0;
+      transform: translateX(10px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 20;
+    }
+    #btn-area.visible {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: all;
+    }
+    .action-btn {
+      background: white;
+      border: 1.5px solid #e8e8e8;
+      border-radius: 22px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-family: -apple-system, 'PingFang SC', sans-serif;
+      color: #333;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.10);
+      transition: background 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .action-btn:hover {
+      background: #f5f5f5;
+      transform: scale(1.05);
+    }
+    .action-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* 猫猫媒体 */
+    #cat-img, #cat-video {
+      object-fit: contain;
+      background: transparent;
+      cursor: grab;
+      -webkit-app-region: no-drag;
+      display: block;
+      transition: transform 0.15s;
+      position: relative;
+      z-index: 10;
+    }
+    #cat-img.hidden, #cat-video.hidden { display: none; }
+    #cat-img:active, #cat-video:active { cursor: grabbing; }
+    #cat-img.bounce, #cat-video.bounce { animation: bounce 0.42s ease forwards; }
+    #cat-img.shake, #cat-video.shake  { animation: shake  0.38s ease forwards; }
+    #cat-img.happy, #cat-video.happy  { animation: happy  0.6s ease forwards; }
+    #cat-img.angry, #cat-video.angry  { animation: angry  0.5s ease forwards; }
+
+    @keyframes bounce {
+      0%   { transform: translateY(0) scale(1); }
+      35%  { transform: translateY(-22px) scale(1.08); }
+      68%  { transform: translateY(-6px) scale(1.03); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    @keyframes shake {
+      0%,100% { transform: rotate(0); }
+      20%  { transform: rotate(-10deg) scale(1.05); }
+      50%  { transform: rotate(10deg) scale(1.05); }
+      80%  { transform: rotate(-5deg) scale(1.02); }
+    }
+    @keyframes happy {
+      0%   { transform: scale(1) rotate(0); }
+      25%  { transform: scale(1.1) rotate(-5deg); }
+      50%  { transform: scale(1.1) rotate(5deg); }
+      75%  { transform: scale(1.05) rotate(-3deg); }
+      100% { transform: scale(1) rotate(0); }
+    }
+    @keyframes angry {
+      0%,100% { transform: translateX(0); }
+      20%  { transform: translateX(-8px) scale(1.03); }
+      50%  { transform: translateX(8px) scale(1.03); }
+      80%  { transform: translateX(-4px); }
+    }
+
+    #container:hover #btn-area { opacity: 1; transform: translateX(0); pointer-events: all; }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="bubble"></div>
+    <button id="settings-btn" title="打开控制面板">⚙</button>
+    <div id="btn-area"></div>
+    <div id="pet-stage">
+      <img id="cat-img" src="" />
+      <video id="cat-video" class="hidden" muted playsinline></video>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron')
+    const { pathToFileURL } = require('url')
+    const catImg = document.getElementById('cat-img')
+    const catVideo = document.getElementById('cat-video')
+    const bubble = document.getElementById('bubble')
+    const btnArea = document.getElementById('btn-area')
+    const settingsBtn = document.getElementById('settings-btn')
+
+    let config = {}
+    let hideBtnTimer = null
+    let idleAsset = null
+    let actionToken = 0
+    let actionResetTimer = null
+    let defaultAsset = null
+
+    async function init() {
+      config = await ipcRenderer.invoke('get-config')
+      idleAsset = await ipcRenderer.invoke('get-current-asset')
+      defaultAsset = {
+        name: 'default.webp (内置)',
+        path: null,
+        url: pathToFileURL(require('path').join(__dirname, 'assets', 'default.webp')).href,
+        isVideo: false,
+        isDefault: true
+      }
+      applyPetSize()
+      ipcRenderer.send('set-ignore-mouse', false)
+      setAsset(idleAsset, { loop: true, resetAction: true })
+      renderButtons()
+    }
+    init()
+
+    ipcRenderer.on('config-updated', (_, newConfig) => {
+      config = newConfig
+      applyPetSize()
+      renderButtons()
+    })
+
+    ipcRenderer.on('asset-changed', (_, asset) => {
+      idleAsset = asset
+      setAsset(idleAsset, { loop: true, resetAction: true })
+    })
+
+    let bTimer = null
+    function say(text, ms = 3000) {
+      bubble.textContent = text
+      bubble.classList.add('on')
+      clearTimeout(bTimer)
+      bTimer = setTimeout(() => bubble.classList.remove('on'), ms)
+    }
+
+    function getActiveMedia() {
+      return catVideo.classList.contains('hidden') ? catImg : catVideo
+    }
+
+    function anim(cls) {
+      const media = getActiveMedia()
+      media.classList.remove('bounce', 'shake', 'happy', 'angry')
+      void media.offsetWidth
+      media.classList.add(cls)
+      setTimeout(() => media.classList.remove(cls), 700)
+    }
+
+    function renderButtons() {
+      btnArea.innerHTML = ''
+      ;(config.buttons || []).forEach(btn => {
+        const el = document.createElement('button')
+        el.className = 'action-btn'
+        el.innerHTML = `<span>${btn.emoji}</span><span>${btn.label}</span>`
+        el.addEventListener('click', e => {
+          e.stopPropagation()
+          handleAction(btn)
+        })
+        btnArea.appendChild(el)
+      })
+    }
+
+    function keepButtonsVisible() {
+      clearTimeout(hideBtnTimer)
+      btnArea.classList.add('visible')
+      ipcRenderer.send('set-ignore-mouse', false)
+    }
+
+    function scheduleButtonsHide() {
+      clearTimeout(hideBtnTimer)
+      hideBtnTimer = setTimeout(() => {
+        btnArea.classList.remove('visible')
+        ipcRenderer.send('set-ignore-mouse', true)
+      }, 180)
+    }
+
+    function applyPetSize() {
+      const size = (config.petSize || 260) + 'px'
+      catImg.style.width = size
+      catImg.style.height = size
+      catVideo.style.width = size
+      catVideo.style.height = size
+    }
+
+    function stopActionPlayback() {
+      actionToken += 1
+      clearTimeout(actionResetTimer)
+      actionResetTimer = null
+      catVideo.onended = null
+      catVideo.onerror = null
+    }
+
+    function setAsset(asset, { loop = true, resetAction = false } = {}) {
+      if (!asset) return
+      if (resetAction) stopActionPlayback()
+
+      if (asset.isVideo) {
+        catImg.classList.add('hidden')
+        catVideo.classList.remove('hidden')
+        catVideo.loop = loop
+        catVideo.onerror = () => handleAssetFailure(asset)
+        catVideo.src = asset.url
+        catVideo.currentTime = 0
+        catVideo.play().catch(() => {})
+      } else {
+        catVideo.pause()
+        catVideo.removeAttribute('src')
+        catVideo.load()
+        catVideo.classList.add('hidden')
+        catImg.classList.remove('hidden')
+        catImg.onerror = () => handleAssetFailure(asset)
+        catImg.src = asset.url
+      }
+    }
+
+    function handleAssetFailure(asset) {
+      const failedPath = asset && asset.path ? asset.path : null
+
+      if (failedPath && idleAsset && idleAsset.path === failedPath) {
+        idleAsset = defaultAsset
+      }
+
+      if (failedPath && config.currentVideo === failedPath) {
+        ipcRenderer.invoke('set-video', null)
+      }
+
+      stopActionPlayback()
+      say('这个素材打不开，先切回默认猫猫', 1800)
+      setAsset(idleAsset || defaultAsset, { loop: true, resetAction: true })
+    }
+
+    function buildAssetFromPath(assetPath) {
+      return {
+        path: assetPath,
+        url: pathToFileURL(assetPath).href,
+        isVideo: /\.(webm|mp4|mov)$/i.test(assetPath)
+      }
+    }
+
+    function playActionAsset(assetPath, durationMs = 5000) {
+      if (!assetPath) return
+
+      const asset = buildAssetFromPath(assetPath)
+      const token = actionToken + 1
+      actionToken = token
+      clearTimeout(actionResetTimer)
+      setAsset(asset, { loop: false })
+      const holdMs = Math.max(1000, Number(durationMs) || 5000)
+
+      if (asset.isVideo) {
+        let minElapsed = false
+        let ended = false
+        const maybeRestoreIdle = () => {
+          if (token !== actionToken) return
+          if (!minElapsed || !ended) return
+          setAsset(idleAsset, { loop: true })
+        }
+
+        catVideo.onended = () => {
+          ended = true
+          maybeRestoreIdle()
+        }
+        actionResetTimer = setTimeout(() => {
+          minElapsed = true
+          maybeRestoreIdle()
+        }, holdMs)
+      } else {
+        actionResetTimer = setTimeout(() => {
+          if (token !== actionToken) return
+          setAsset(idleAsset, { loop: true })
+        }, holdMs)
+      }
+    }
+
+    const animMap = {
+      '摸摸': 'happy', '摸': 'happy', '撸': 'happy',
+      '拍拍': 'bounce', '拍': 'bounce',
+      '打': 'angry', '踢': 'angry', '打它': 'angry',
+      '逗': 'shake', '逗它': 'shake', '玩': 'shake',
+    }
+    function getAnim(label) {
+      for (const [key, val] of Object.entries(animMap)) {
+        if (label.includes(key)) return val
+      }
+      return 'bounce'
+    }
+
+    function handleAction(btn) {
+      const responses = btn.responses || ['喵～']
+      const msg = responses[Math.floor(Math.random() * responses.length)]
+      say(msg)
+      anim(getAnim(btn.label))
+
+      if (btn.actionMode === 'video' && btn.actionAsset) {
+        playActionAsset(btn.actionAsset, btn.actionDurationMs)
+      }
+    }
+
+    function handlePetClick() {
+      const idle = config.idleMessages || ['喵～']
+      say(idle[Math.floor(Math.random() * idle.length)])
+      anim('bounce')
+    }
+
+    function handlePetContextMenu(e) {
+      e.preventDefault()
+      e.stopPropagation()
+      say('打开控制面板～', 1200)
+      ipcRenderer.send('open-panel')
+    }
+
+    settingsBtn.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopPropagation()
+      ipcRenderer.send('open-panel')
+    })
+    settingsBtn.addEventListener('mouseenter', () => {
+      ipcRenderer.send('set-ignore-mouse', false)
+    })
+    settingsBtn.addEventListener('mousemove', () => {
+      ipcRenderer.send('set-ignore-mouse', false)
+    })
+    settingsBtn.addEventListener('mouseleave', scheduleButtonsHide)
+
+    catImg.addEventListener('click', handlePetClick)
+    catVideo.addEventListener('click', handlePetClick)
+    catImg.addEventListener('contextmenu', handlePetContextMenu)
+    catVideo.addEventListener('contextmenu', handlePetContextMenu)
+
+    function schedIdle() {
+      const delay = 15000 + Math.random() * 20000
+      setTimeout(() => {
+        const idle = config.idleMessages || ['喵～']
+        say(idle[Math.floor(Math.random() * idle.length)])
+        anim(Math.random() > 0.5 ? 'shake' : 'happy')
+        schedIdle()
+      }, delay)
+    }
+    schedIdle()
+    setTimeout(() => say('喵～陪你上班啦！'), 800)
+
+    let dragging = false, sx = 0, sy = 0, wx = 0, wy = 0
+    function handlePetMouseDown(e) {
+      if (e.button !== 0) return
+      dragging = true
+      sx = e.screenX
+      sy = e.screenY
+      wx = window.screenX
+      wy = window.screenY
+      e.preventDefault()
+    }
+
+    catImg.addEventListener('mousedown', handlePetMouseDown)
+    catVideo.addEventListener('mousedown', handlePetMouseDown)
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return
+      ipcRenderer.send('move-window', {
+        x: wx + e.screenX - sx,
+        y: wy + e.screenY - sy
+      })
+    })
+    window.addEventListener('mouseup', () => { dragging = false })
+
+    const offCanvas = document.createElement('canvas')
+    offCanvas.width = 300
+    offCanvas.height = 300
+    const offCtx = offCanvas.getContext('2d', { willReadFrequently: true })
+
+    function refreshHitCanvas() {
+      offCtx.clearRect(0, 0, 300, 300)
+      try {
+        offCtx.drawImage(getActiveMedia(), 0, 0, 300, 300)
+      } catch (_) {}
+    }
+
+    function handlePetMouseMove(e) {
+      keepButtonsVisible()
+      const media = getActiveMedia()
+      const scaleX = 300 / Math.max(media.offsetWidth, 1)
+      const scaleY = 300 / Math.max(media.offsetHeight, 1)
+
+      try {
+        const pixel = offCtx.getImageData(
+          Math.round(e.offsetX * scaleX),
+          Math.round(e.offsetY * scaleY), 1, 1
+        ).data
+        ipcRenderer.send('set-ignore-mouse', pixel[3] < 30)
+      } catch (_) {
+        ipcRenderer.send('set-ignore-mouse', false)
+      }
+    }
+
+    catImg.addEventListener('load', refreshHitCanvas)
+    catVideo.addEventListener('loadeddata', refreshHitCanvas)
+    catVideo.addEventListener('timeupdate', refreshHitCanvas)
+    catImg.addEventListener('mousemove', handlePetMouseMove)
+    catVideo.addEventListener('mousemove', handlePetMouseMove)
+    catImg.addEventListener('mouseenter', keepButtonsVisible)
+    catVideo.addEventListener('mouseenter', keepButtonsVisible)
+    catImg.addEventListener('mouseleave', scheduleButtonsHide)
+    catVideo.addEventListener('mouseleave', scheduleButtonsHide)
+    btnArea.addEventListener('mouseenter', keepButtonsVisible)
+    btnArea.addEventListener('mouseleave', scheduleButtonsHide)
+  </script>
+</body>
+</html>
